@@ -1,0 +1,129 @@
+# Docker Compose for Uzbek TTS API
+# Optimized for Coolify deployment with NVIDIA A40 GPU
+
+version: '3.8'
+
+services:
+  uzbek-tts:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: uzbek-tts-api
+    restart: unless-stopped
+
+    # GPU Configuration for NVIDIA A40
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ['0']  # Use first GPU (A40)
+              capabilities: [gpu]
+
+    # Environment Variables
+    environment:
+      # Application
+      - APP_NAME=Uzbek TTS API
+      - APP_VERSION=1.0.0
+      - DEBUG=false
+
+      # Server
+      - HOST=0.0.0.0
+      - PORT=8000
+      - WORKERS=1
+
+      # Model Paths
+      - MODEL_PATH=/app/models/UZ.safetensors
+      - VOCAB_PATH=/app/config/uz_vocab.txt
+      - CONFIG_PATH=/app/config/UZTTS_conf.yaml
+
+      # GPU Configuration (A40 Optimized)
+      - DEVICE=cuda
+      - NUM_WORKERS=6
+      - ENABLE_TF32=true
+      - ENABLE_COMPILE=true
+      - CUDA_VISIBLE_DEVICES=0
+
+      # Inference Configuration (Speed/Quality Balance)
+      - NFE_STEPS=18
+      - CFG_STRENGTH=1.5
+      - TARGET_RMS=0.1
+      - DEFAULT_SPEED=1.0
+
+      # Cache Configuration
+      - CACHE_SIZE=1000
+      - CACHE_DIR=/app/cache
+      - ENABLE_CACHE=true
+
+      # Queue Configuration
+      - MAX_QUEUE_SIZE=50
+      - QUEUE_TIMEOUT=300
+
+      # API Limits
+      - MAX_TEXT_LENGTH=5000
+      - MAX_AUDIO_DURATION=300
+      - MAX_BATCH_SIZE=8
+
+      # Monitoring
+      - ENABLE_METRICS=true
+      - METRICS_PORT=9090
+
+      # Logging
+      - LOG_LEVEL=INFO
+      - LOG_DIR=/app/logs
+
+      # Upload
+      - UPLOAD_DIR=/app/uploads
+      - MAX_UPLOAD_SIZE=10485760
+
+      # CORS
+      - CORS_ORIGINS=["*"]
+
+    # Ports
+    ports:
+      - "8000:8000"  # API port
+      - "9090:9090"  # Metrics port (optional)
+
+    # Volumes
+    volumes:
+      # Models (persistent)
+      - ./models:/app/models:rw
+      # Config (read-only)
+      - ./config:/app/config:ro
+      # Cache (persistent)
+      - ./cache:/app/cache:rw
+      # Logs (persistent)
+      - ./logs:/app/logs:rw
+      # Uploads (persistent)
+      - ./uploads:/app/uploads:rw
+
+    # Health Check
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+    # Logging
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    # Network
+    networks:
+      - tts-network
+
+# Networks
+networks:
+  tts-network:
+    driver: bridge
+
+# Volumes (optional, for named volumes instead of bind mounts)
+# volumes:
+#   models-data:
+#   cache-data:
+#   logs-data:
+#   uploads-data:
